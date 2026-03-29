@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RedNote Downloader</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f0f0f;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .container{width:100%;max-width:620px}
+  h1{font-size:26px;font-weight:700;margin-bottom:6px;background:linear-gradient(135deg,#ff2d55,#ff6b35);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{font-size:13px;color:#666;margin-bottom:28px}
+  .card{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:16px;padding:20px;margin-bottom:14px}
+  .lbl{font-size:11px;font-weight:600;color:#555;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+  textarea{width:100%;min-height:100px;background:#111;border:1px solid #2a2a2a;border-radius:10px;padding:12px;font-size:13px;font-family:monospace;color:#fff;resize:vertical;outline:none;transition:border .2s}
+  textarea:focus{border-color:#ff2d55}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  select{flex:1;min-width:120px;background:#111;border:1px solid #2a2a2a;border-radius:8px;padding:9px 12px;font-size:13px;color:#fff;outline:none}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 12px;border-radius:999px;margin-bottom:10px;font-weight:600}
+  .badge-ok{background:rgba(52,199,89,.15);color:#34c759;border:1px solid rgba(52,199,89,.3)}
+  .badge-err{background:rgba(255,45,85,.15);color:#ff2d55;border:1px solid rgba(255,45,85,.3)}
+  .link-found{font-size:12px;color:#0a84ff;font-family:monospace;word-break:break-all;padding:3px 0;border-bottom:1px solid #1e1e1e}
+  .link-found:last-child{border-bottom:none}
+  .btn{width:100%;padding:14px;background:linear-gradient(135deg,#ff2d55,#ff6b35);border:none;border-radius:12px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;margin-top:6px;transition:opacity .2s,transform .1s}
+  .btn:hover{opacity:.9}
+  .btn:active{transform:scale(.99)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .video-card{background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:14px;display:flex;gap:14px;align-items:center;margin-bottom:14px}
+  .thumb{width:80px;height:80px;border-radius:8px;object-fit:cover;background:#222;flex-shrink:0}
+  .video-info h3{font-size:14px;font-weight:600;margin-bottom:4px;line-height:1.4}
+  .video-info p{font-size:12px;color:#666}
+  .progress-wrap{margin-bottom:14px;display:none}
+  .progress-bar-bg{background:#2a2a2a;border-radius:999px;height:6px;overflow:hidden}
+  .progress-bar{height:100%;background:linear-gradient(90deg,#ff2d55,#ff6b35);border-radius:999px;width:0%;transition:width .3s}
+  .progress-text{font-size:12px;color:#666;margin-top:6px;text-align:center}
+  .result-btn{width:100%;padding:14px;background:#34c759;border:none;border-radius:12px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;margin-top:6px}
+  .result-btn:hover{opacity:.9}
+  .err-msg{background:rgba(255,45,85,.1);border:1px solid rgba(255,45,85,.3);border-radius:10px;padding:12px;font-size:13px;color:#ff2d55;margin-bottom:14px;display:none}
+  .queue-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1e1e1e;font-size:12px}
+  .queue-item:last-child{border-bottom:none}
+  .q-status{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
+  .q-pending{background:#2a2a2a;color:#666}
+  .q-loading{background:rgba(255,149,0,.2);color:#ff9500}
+  .q-done{background:rgba(52,199,89,.2);color:#34c759}
+  .q-error{background:rgba(255,45,85,.2);color:#ff2d55}
+  .q-url{color:#666;font-family:monospace;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dl-link{color:#0a84ff;text-decoration:none;font-weight:600}
+  .dl-link:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>RedNote Downloader</h1>
+  <p class="sub">Koi bhi text paste karein — links auto-detect hongi aur videos download hongi</p>
+
+  <div class="card">
+    <div class="lbl">Kuch bhi paste karein</div>
+    <textarea id="raw" placeholder="Yahan text ya links paste karein:
+
+Yeh dekho! https://xhslink.com/a/abc123
+https://www.xiaohongshu.com/explore/xyz789" oninput="extract()"></textarea>
+    <div class="row">
+      <select id="quality">
+        <option value="best">Best Quality</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+        <option value="worst">Small Size</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card" id="links-card" style="display:none">
+    <div class="lbl">Detected links</div>
+    <div id="badge-wrap"></div>
+    <div id="links-list"></div>
+  </div>
+
+  <div class="err-msg" id="err-msg"></div>
+
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-bar-bg"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="progress-text" id="progress-text">Processing...</div>
+  </div>
+
+  <div id="queue-card" class="card" style="display:none">
+    <div class="lbl">Download queue</div>
+    <div id="queue-list"></div>
+  </div>
+
+  <button class="btn" id="dl-btn" onclick="startDownload()" disabled>Download karein</button>
+</div>
+
+<script>
+  let links = [];
+  const BASE = window.location.origin;
+
+  function extractLinks(text) {
+    const re = /https?:\/\/(www\.)?(xiaohongshu\.com|xhslink\.com|rednote\.com)[^\s\u4e00-\u9fff"'<>)]+/gi;
+    const found = text.match(re) || [];
+    return [...new Set(found.map(l => l.replace(/[.,;!?]+$/, '')))];
+  }
+
+  function extract() {
+    links = extractLinks(document.getElementById('raw').value);
+    const card = document.getElementById('links-card');
+    const badge = document.getElementById('badge-wrap');
+    const list = document.getElementById('links-list');
+    const btn = document.getElementById('dl-btn');
+
+    if (!links.length) {
+      card.style.display = 'none';
+      btn.disabled = true;
+      return;
+    }
+
+    card.style.display = 'block';
+    badge.innerHTML = `<span class="badge badge-ok">${links.length} link${links.length > 1 ? 's' : ''} mili</span>`;
+    list.innerHTML = links.map(l => `<div class="link-found">${l}</div>`).join('');
+    btn.disabled = false;
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('err-msg');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => el.style.display = 'none', 5000);
+  }
+
+  function setProgress(pct, text) {
+    document.getElementById('progress-wrap').style.display = 'block';
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('progress-text').textContent = text;
+  }
+
+  function updateQueueItem(idx, status, extra) {
+    const item = document.getElementById(`q-${idx}`);
+    if (!item) return;
+    const statusEl = item.querySelector('.q-status');
+    const extraEl = item.querySelector('.q-extra');
+    statusEl.className = `q-status q-${status}`;
+    statusEl.textContent = status === 'done' ? '✓' : status === 'error' ? '✗' : status === 'loading' ? '↻' : '○';
+    if (extra && extraEl) extraEl.innerHTML = extra;
+  }
+
+  async function startDownload() {
+    if (!links.length) return;
+    const quality = document.getElementById('quality').value;
+    const btn = document.getElementById('dl-btn');
+    btn.disabled = true;
+    btn.textContent = 'Downloading...';
+
+    document.getElementById('err-msg').style.display = 'none';
+
+    const qCard = document.getElementById('queue-card');
+    const qList = document.getElementById('queue-list');
+    qCard.style.display = 'block';
+    qList.innerHTML = links.map((l, i) => `
+      <div class="queue-item" id="q-${i}">
+        <div class="q-status q-pending">○</div>
+        <div class="q-url">${l}</div>
+        <div class="q-extra"></div>
+      </div>`).join('');
+
+    for (let i = 0; i < links.length; i++) {
+      setProgress(Math.round((i / links.length) * 100), `Downloading ${i + 1} of ${links.length}...`);
+      updateQueueItem(i, 'loading', '');
+      try {
+        const res = await fetch(`${BASE}/api/download`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({url: links[i], quality})
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          updateQueueItem(i, 'error', `<span style="color:#ff2d55">${err.error || 'Failed'}</span>`);
+          continue;
+        }
+
+        const blob = await res.blob();
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const nameMatch = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^;"'\n]+)/i);
+        const filename = nameMatch ? decodeURIComponent(nameMatch[1]) : `video_${i + 1}.mp4`;
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+        updateQueueItem(i, 'done', `<a class="dl-link" href="${url}" download="${filename}">Save again</a>`);
+      } catch (e) {
+        updateQueueItem(i, 'error', `<span style="color:#ff2d55">${e.message}</span>`);
+      }
+    }
+
+    setProgress(100, 'All done!');
+    btn.disabled = false;
+    btn.textContent = 'Download karein';
+  }
+</script>
+</body>
+</html>
